@@ -147,6 +147,18 @@ fn completion_does_not_panic_on_closed_stdout() {
 }
 
 #[test]
+fn cache_help_does_not_panic_on_closed_stdout() {
+    // `bat cache` without arguments prints the subcommand's help.
+    let temp_dir = tempdir().expect("could not create a temporary directory");
+    let mut command = bat_raw_command_with_config();
+    command
+        .current_dir(temp_dir.path())
+        .env("BAT_CONFIG_PATH", temp_dir.path().join("config"))
+        .env("BAT_CACHE_PATH", temp_dir.path());
+    assert_quiet_exit_when_stdout_is_closed(&mut command, &["cache"]);
+}
+
+#[test]
 fn unknown_map_syntax_is_rejected_without_highlighting() {
     let tmp_dir = tempdir().expect("can create temporary directory");
     std::fs::write(tmp_dir.path().join("input.foo"), "x = 1\n").expect("can write temporary file");
@@ -1029,9 +1041,10 @@ fn piped_output_with_auto_style() {
 }
 
 #[test]
-#[cfg(not(target_os = "windows"))]
 fn piped_output_with_default_style_flag() {
     bat()
+        // console falls back to 79 columns on Windows and 80 elsewhere
+        .arg("--terminal-width=80")
         .arg("--style=default")
         .arg("--decorations=always")
         .write_stdin("hello\nworld\n")
@@ -1918,6 +1931,19 @@ fn fail_directory() {
 }
 
 #[test]
+fn failed_input_does_not_add_padding_before_first_printed_file() {
+    bat()
+        .arg("--paging=never")
+        .arg("--decorations=always")
+        .arg("--style=header")
+        .arg("sub_directory")
+        .arg("test.txt")
+        .assert()
+        .stdout("File: test.txt\nhello world\n")
+        .failure();
+}
+
+#[test]
 fn do_not_exit_directory() {
     bat()
         .arg("sub_directory")
@@ -2557,6 +2583,52 @@ fn config_file_with_utf8_bom() {
 }
 
 #[test]
+fn config_file_with_utf16_bom() {
+    // Windows PowerShell 5.1 writes UTF-16LE with a BOM for `>` and `Out-File`
+    let tmp_dir = tempdir().expect("can create temporary directory");
+    let tmp_config_path = tmp_dir.path().join("config");
+
+    for to_bytes in [u16::to_le_bytes, u16::to_be_bytes] {
+        let content: Vec<u8> = "\u{feff}--style=numbers\r\n"
+            .encode_utf16()
+            .flat_map(to_bytes)
+            .collect();
+        std::fs::write(&tmp_config_path, content).expect("can write config file");
+
+        bat_with_config()
+            .env("BAT_CONFIG_PATH", tmp_config_path.to_str().unwrap())
+            .arg("test.txt")
+            .arg("--decorations=always")
+            .assert()
+            .success()
+            .stdout("   1 hello world\n")
+            .stderr("");
+    }
+}
+
+#[test]
+fn config_file_with_utf32_bom_is_skipped() {
+    // UTF-32LE starts with the UTF-16LE BOM. It is not supported and must stay skipped.
+    let tmp_dir = tempdir().expect("can create temporary directory");
+    let tmp_config_path = tmp_dir.path().join("config");
+
+    let content: Vec<u8> = "\u{feff}--style=numbers\r\n"
+        .chars()
+        .flat_map(|c| u32::from(c).to_le_bytes())
+        .collect();
+    std::fs::write(&tmp_config_path, content).expect("can write config file");
+
+    bat_with_config()
+        .env("BAT_CONFIG_PATH", tmp_config_path.to_str().unwrap())
+        .arg("test.txt")
+        .arg("--decorations=always")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("File: test.txt"))
+        .stderr("");
+}
+
+#[test]
 fn help_uses_valid_config() {
     let tmp_dir = tempdir().expect("can create temporary directory");
     let tmp_config_path = tmp_dir.path().join("valid-config.conf");
@@ -2688,7 +2760,6 @@ fn config_read_arguments_from_file() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn cache_clear() {
     let src_dir = "cache_source";
@@ -2700,8 +2771,7 @@ fn cache_clear() {
         .iter()
         .map(|filename| {
             let fp = tmp_dir.path().join(filename);
-            let mut file = File::create(fp).expect("can create temporary file");
-            writeln!(file, "dummy content").expect("can write to file");
+            std::fs::write(fp, "dummy content\n").expect("can write temporary file");
         })
         .count();
 
@@ -2736,7 +2806,6 @@ Clearing metadata file ... okay",
     assert!(!tmp_dir.path().join(metadata_filename).exists());
 }
 
-#[cfg(unix)]
 #[test]
 fn cache_build_blank() {
     let src_dir = "cache_source";
@@ -2766,9 +2835,9 @@ fn cache_build_blank() {
         .success()
         .stdout(
             predicate::str::is_match(
-                "Writing theme set to .*/themes.bin ... okay
-Writing syntax set to .*/syntaxes.bin ... okay
-Writing acknowledgements to .*/acknowledgements.bin ... okay
+                "Writing theme set to .*[/\\\\]themes.bin ... okay
+Writing syntax set to .*[/\\\\]syntaxes.bin ... okay
+Writing acknowledgements to .*[/\\\\]acknowledgements.bin ... okay
 Writing metadata to folder .* ... okay",
             )
             .unwrap(),
@@ -2781,7 +2850,6 @@ Writing metadata to folder .* ... okay",
     assert!(tmp_metadata_path.exists());
 }
 
-#[cfg(unix)]
 #[test]
 fn cache_build() {
     let src_dir = "cache_source";
@@ -2811,7 +2879,7 @@ fn cache_build() {
         .success()
         .stdout(
             predicate::str::is_match(
-                "Writing theme set to .*/themes.bin ... okay\nWriting syntax set to .*/syntaxes.bin ... okay\nWriting acknowledgements to .*/acknowledgements.bin ... okay\nWriting metadata to folder .* ... okay",
+                "Writing theme set to .*[/\\\\]themes.bin ... okay\nWriting syntax set to .*[/\\\\]syntaxes.bin ... okay\nWriting acknowledgements to .*[/\\\\]acknowledgements.bin ... okay\nWriting metadata to folder .* ... okay",
             )
             .unwrap(),
         )
@@ -5108,7 +5176,6 @@ fn map_syntax_and_ignored_suffix_work_together() {
         .stderr("");
 }
 
-#[cfg(unix)]
 #[test]
 fn map_syntax_paths_and_ignored_suffix_work_together() {
     let tmp_dir = tempdir().expect("can create temporary directory");
@@ -6050,6 +6117,19 @@ fn cache_help_shows_help_message() {
         ))
         .stdout(predicate::str::contains("--build"))
         .stdout(predicate::str::contains("--clear"));
+}
+
+#[test]
+fn cache_without_arguments_shows_help_message() {
+    bat_with_config()
+        .current_dir(Path::new(EXAMPLES_DIR).join("cache_source"))
+        .arg("cache")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "Modify the syntax-definition and theme cache",
+        ))
+        .stderr("");
 }
 
 #[test]
