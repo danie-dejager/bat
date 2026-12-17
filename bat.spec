@@ -1,6 +1,6 @@
 %define name bat
 %define version 0.27.0
-%define release 5%{?dist}
+%define release 0%{?dist}
 
 Summary:  A cat(1) clone with wings.
 Name:     %{name}
