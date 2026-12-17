@@ -1,5 +1,5 @@
 %define name bat
-%define version 0.26.1
+%define version 0.27.0
 %define release 5%{?dist}
 
 Summary:  A cat(1) clone with wings.
@@ -47,6 +47,7 @@ gzip %{buildroot}/usr/share/man/man1/%{name}.1
 /usr/share/man/man1/%{name}.1.gz
 
 %changelog
+* Thu Dec 17 2026 - Danie de Jager - 0.27.0-1 
 * Tue Jul 28 2026 - Danie de Jager - 0.26.1-5
 * Tue Jul 28 2026 - Danie de Jager - 0.26.1-4
 * Sun Jun 21 2026 - Danie de Jager - 0.26.1-3
@@ -56,13 +57,13 @@ gzip %{buildroot}/usr/share/man/man1/%{name}.1
 * Sat Oct 11 2025 - Danie de Jager - 0.25.0-5
 * Thu Jul 24 2025 - Danie de Jager - 0.25.0-4
 * Fri Apr 18 2025 - Danie de Jager - 0.25.0-3
-* Thu Feb 6 2025 - Danie de Jager - 0.25.0-2
+* Thu Feb 06 2025 - Danie de Jager - 0.25.0-2
 - built using rustc 1.84.1
 * Fri Jan 10 2025 - Danie de Jager - 0.25.0-1
 - built using rustc 1.84.0
 * Thu Oct 24 2024 Danie de Jager - 0.24.0-5
 - built using rustc 1.82.0
-* Wed Aug 7 2024 Danie de Jager - 0.24.0-4
+* Wed Aug 07 2024 Danie de Jager - 0.24.0-4
 - built using rustc 1.80.0
 * Wed Jan 31 2024 Danie de Jager - 0.24.0-3
 - built using rustc 1.77.2
